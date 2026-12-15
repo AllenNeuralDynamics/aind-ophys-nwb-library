@@ -157,9 +157,9 @@ def _package_session(
     device, optical_channel = nwb_builders.create_microscope(nwbfile, metadata)
 
     timestamps: Dict[str, np.ndarray] = {}
-    if session is SessionType.MULTIPLANE:
+    if mu.uses_sync_timestamps(session, metadata.raw_format):
         timestamps = _plane_timestamps(metadata, raw_dir)
-    elif session is SessionType.SINGLE_PLANE_WITH_EPOCHS:
+    elif epoch_json is not None:
         nwb_builders.add_epoch_intervals(
             nwbfile, epoch_json, metadata.frame_rate, dict(metadata.epoch_labels)
         )

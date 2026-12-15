@@ -891,7 +891,7 @@ def add_plane(
         The optical channel.
     timestamps : numpy.ndarray, optional
         Per-frame sync timestamps; when omitted the acquisition frame rate is
-        used instead (single-plane sessions have no sync file).
+        used instead (single-plane and TIFF stack sessions).
 
     Returns
     -------
