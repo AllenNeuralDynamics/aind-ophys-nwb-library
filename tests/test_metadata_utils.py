@@ -241,6 +241,26 @@ class TestSessionType(unittest.TestCase):
         )
 
 
+class TestUsesSyncTimestamps(unittest.TestCase):
+    """Only interleaved multiplane sessions are timed from a sync file."""
+
+    def test_multiplane_mesoscope_uses_sync(self) -> None:
+        """Mesoscope planes take their own share of the vsync edges."""
+        for raw_format in ("mesoscope_aind", None):
+            with self.subTest(raw_format=raw_format):
+                self.assertTrue(mu.uses_sync_timestamps(mu.SessionType.MULTIPLANE, raw_format))
+
+    def test_multiplane_tiff_stack_uses_the_frame_rate(self) -> None:
+        """Strips of one frame share the frame clock."""
+        self.assertFalse(mu.uses_sync_timestamps(mu.SessionType.MULTIPLANE, "tiff_stack"))
+
+    def test_single_plane_uses_the_frame_rate(self) -> None:
+        """A single plane never needs a sync file."""
+        for session in (mu.SessionType.SINGLE_PLANE, mu.SessionType.SINGLE_PLANE_WITH_EPOCHS):
+            with self.subTest(session=session):
+                self.assertFalse(mu.uses_sync_timestamps(session, "mesoscope_aind"))
+
+
 class TestLoadNwbMetadata(unittest.TestCase):
     """The fail-fast read at the top of run()."""
 
@@ -313,6 +333,18 @@ class TestLoadNwbMetadata(unittest.TestCase):
         self.assertEqual(metadata.subject_id, fixtures.SUBJECT_ID)
         self.assertEqual(metadata.emission_wavelength, float(fixtures.EMISSION_NM))
         self.assertEqual(metadata.planes[0]["scale_factor"], fixtures.SCALE_UM_PER_PX)
+
+    def test_raw_format_is_read(self) -> None:
+        """The raw format is carried when stated, or derived from the instrument id."""
+        tiff_stack = {
+            "raw_format": "tiff_stack",
+            "epochs": [{"tiff_stem": "spont", "reference": True}],
+        }
+        for stated, expected in ((tiff_stack, "tiff_stack"), ({}, "mesoscope_aind")):
+            blob = {**fixtures.minimal_metadata(), **stated}
+            with self.subTest(expected=expected), tempfile.TemporaryDirectory() as tmp:
+                metadata = mu.load_nwb_metadata(_raw_mount(tmp, "metadata.json", blob))
+                self.assertEqual(metadata.raw_format, expected)
 
     def test_minimal_session_fields(self) -> None:
         """A minimal document supplies the session fields and lists what it omits."""

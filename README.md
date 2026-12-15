@@ -38,9 +38,11 @@ outputs at the same time and produces exactly **one** NWB file and one
    `collect_session_artifacts()`.
 5. Build the base NWB file (via `aind-nwb-utils`), then add each plane's
    segmentation, summary images and traces with `add_plane()`.
-6. For a multiplane session, split the sync file's 2p vsync rising edges into
-   per-plane timestamps with `sync_timestamps_per_plane()`. A single-plane
-   session has no sync file and records the acquisition frame rate instead.
+6. For a multiplane mesoscope session, split the sync file's 2p vsync rising
+   edges into per-plane timestamps with `sync_timestamps_per_plane()`. A
+   single-plane session, or a multiplane TIFF stack whose planes are strips of
+   one frame, needs no sync file and records the acquisition frame rate
+   instead (`uses_sync_timestamps()`).
 7. Write the NWB Zarr store, re-open it to confirm every plane is present, and
    emit `processing.json`.
 
@@ -176,12 +178,13 @@ canonical plane id, holding:
   `segmentation_mask_image` and `neuropil_mask_image`
 - the trace containers — `raw` (ROI fluorescence), `neuropil_fluorescence`,
   `neuropil_corrected`, `dff` and `event`. Multiplane containers carry a
-  `_timeseries` suffix and per-plane sync timestamps; single-plane containers
-  are unsuffixed and record the frame rate.
+  `_timeseries` suffix and per-plane sync timestamps (the frame rate for a
+  TIFF stack); single-plane containers are unsuffixed and record the frame
+  rate.
 
 A multiplane session also carries the per-plane `ndx-aibs-behavior-ophys` lab
-metadata; a single-plane session with `epoch_locations.json` carries an `epochs`
-time-intervals table instead.
+metadata. Any session timed from the frame rate whose movies have an
+`epoch_locations.json` carries an `epochs` time-intervals table.
 
 `processing.json` is emitted through the shared
 [`aind-pophys-metadata`](https://github.com/AllenNeuralDynamics/aind-pophys-metadata)

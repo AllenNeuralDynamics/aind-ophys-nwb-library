@@ -7,7 +7,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from aind_data_schema.components.identifiers import Code, DataAsset
-from aind_pophys_metadata import CoreMetadata, SchemaVersion, find_one, io
+from aind_pophys_metadata import (
+    RAW_FORMAT_TIFF_STACK,
+    CoreMetadata,
+    SchemaVersion,
+    find_one,
+    io,
+)
 from aind_pophys_metadata import processing as shared_processing
 
 
@@ -114,6 +120,8 @@ class NwbMetadata:
     instrument: NwbInstrument = NwbInstrument()
     #: ``(tiff_stem, label)`` per stimulus epoch, naming the NWB epochs.
     epoch_labels: Tuple[Tuple[str, str], ...] = ()
+    #: Raw movie layout (``aind_pophys_metadata.RAW_FORMATS``), or ``None``.
+    raw_format: Optional[str] = None
 
     @property
     def minimal(self) -> bool:
@@ -218,6 +226,29 @@ def session_type(plane_count: int, has_epochs: bool) -> SessionType:
     if plane_count > 1:
         return SessionType.MULTIPLANE
     return SessionType.SINGLE_PLANE_WITH_EPOCHS if has_epochs else SessionType.SINGLE_PLANE
+
+
+def uses_sync_timestamps(session: SessionType, raw_format: Optional[str]) -> bool:
+    """Return whether each plane's traces are timestamped from a sync file.
+
+    A multiplane mesoscope session interleaves planes in time, so each plane
+    takes its own share of the sync vsync edges. The planes of a multiplane
+    TIFF stack are strips of the same frame, so they share the frame clock
+    and are timed from the frame rate, like a single plane.
+
+    Parameters
+    ----------
+    session : SessionType
+        The session type.
+    raw_format : str or None
+        The raw movie layout.
+
+    Returns
+    -------
+    bool
+        ``True`` for a multiplane session that is not a TIFF stack.
+    """
+    return session is SessionType.MULTIPLANE and raw_format != RAW_FORMAT_TIFF_STACK
 
 
 def plane_groups(records: List[Dict[str, Any]], version: SchemaVersion) -> List[Optional[int]]:
@@ -354,6 +385,7 @@ def load_nwb_metadata(raw_dir: Path) -> NwbMetadata:
             for epoch in core.get_epoch_records()
             if epoch["tiff_stem"] and epoch["label"]
         ),
+        raw_format=core.get_raw_format(),
     )
 
 
